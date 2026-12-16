@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#08172e" />
+    <meta
+      name="description"
+      content="AURELIA 潮汐岛 —— 用 three.js 构建的动态热带海岛，拥有完整的 24 小时昼夜光照循环。"
+    />
+    <title>AURELIA · 潮汐岛 — 24 小时昼夜海岛</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230c2444'/%3E%3Ccircle cx='24' cy='19' r='6' fill='%23ffd28a'/%3E%3Cpath d='M10 29c4.5-3 9-3 13.5 0s9 3 13.5 0' fill='none' stroke='%23f4e7cc' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app" data-mood="day">
+      <canvas id="scene" aria-label="AURELIA 潮汐岛 3D 场景"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="brand ui-layer">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="21.5" stroke="currentColor" stroke-opacity=".28" />
+            <path
+              d="M24 8.6v2.6M11.2 12.6l1.9 1.9M36.8 12.6l-1.9 1.9M8 20.5h2.6M37.4 20.5H40"
+              stroke="#ffd28a"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              opacity=".85"
+            />
+            <circle cx="24" cy="19.5" r="5.3" fill="#ffd28a" />
+            <path
+              d="M11.5 28.2c4.2-3 8.3-3 12.5 0s8.3 3 12.5 0"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            />
+            <path
+              d="M14 34c3.3-2.2 6.7-2.2 10 0s6.7 2.2 10 0"
+              stroke="currentColor"
+              stroke-opacity=".5"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">AURELIA</div>
+          <div class="brand-sub">潮汐岛 <i></i> 24H ISLAND</div>
+        </div>
+      </header>
+
+      <aside class="clock-card glass ui-layer" aria-label="当前时间">
+        <div class="orb-wrap" aria-hidden="true">
+          <span class="orb-star s1"></span>
+          <span class="orb-star s2"></span>
+          <span class="orb-star s3"></span>
+          <div class="orb"></div>
+        </div>
+        <div class="clock-main">
+          <div class="clock-time" id="clockTime">15:45</div>
+          <div class="clock-meta">
+            <span class="clock-phase" id="clockPhase">午后</span>
+            <span class="clock-phase-en" id="clockPhaseEn">AFTERNOON</span>
+          </div>
+        </div>
+        <div class="day-counter" aria-hidden="true">
+          <span>DAY</span>
+          <b id="dayCount">01</b>
+        </div>
+      </aside>
+
+      <div class="hint ui-layer" aria-hidden="true">
+        <span><kbd>拖拽</kbd>环绕</span>
+        <span><kbd>滚轮</kbd>缩放</span>
+        <span><kbd>空格</kbd>暂停</span>
+        <span><kbd>H</kbd>隐藏界面</span>
+      </div>
+
+      <section class="dock glass ui-layer" aria-label="昼夜时间控制">
+        <div class="dock-top">
+          <button
+            id="playBtn"
+            class="play-btn"
+            type="button"
+            data-playing="true"
+            aria-label="暂停昼夜流转"
+          >
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6.6" y="5" width="4" height="14" rx="1.3" fill="currentColor" />
+              <rect x="13.4" y="5" width="4" height="14" rx="1.3" fill="currentColor" />
+            </svg>
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M8.7 5.5v13c0 .8.9 1.2 1.5.8l9.6-6.5c.6-.4.6-1.2 0-1.6L10.2 4.7c-.6-.4-1.5 0-1.5.8Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+
+          <div class="timeline">
+            <div class="timeline-labels" aria-hidden="true">
+              <span>00:00</span>
+              <span>06:00 <em>日出</em></span>
+              <span>12:00</span>
+              <span>18:00 <em>日落</em></span>
+              <span>24:00</span>
+            </div>
+            <div class="slider-wrap">
+              <input
+                id="timeSlider"
+                class="time-slider"
+                type="range"
+                min="0"
+                max="24"
+                step="0.005"
+                value="15.75"
+                aria-label="一天中的时间（0 到 24 小时）"
+              />
+            </div>
+          </div>
+
+          <div class="speed" role="group" aria-label="时间流速">
+            <span class="speed-label">流速</span>
+            <div class="segmented" id="speedGroup">
+              <button type="button" data-speed="0">1分<span>/秒</span></button>
+              <button type="button" data-speed="1" class="active">4分<span>/秒</span></button>
+              <button type="button" data-speed="2">20分<span>/秒</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock-bottom">
+          <div class="presets" role="group" aria-label="时间预设">
+            <button type="button" class="chip" data-preset="dawn">
+              <i class="chip-dot dawn"></i><span class="chip-label">破晓</span
+              ><span class="chip-time">06:15</span>
+            </button>
+            <button type="button" class="chip" data-preset="noon">
+              <i class="chip-dot noon"></i><span class="chip-label">正午</span
+              ><span class="chip-time">12:30</span>
+            </button>
+            <button type="button" class="chip" data-preset="dusk">
+              <i class="chip-dot dusk"></i><span class="chip-label">黄昏</span
+              ><span class="chip-time">17:45</span>
+            </button>
+            <button type="button" class="chip" data-preset="night">
+              <i class="chip-dot night"></i><span class="chip-label">星夜</span
+              ><span class="chip-time">22:30</span>
+            </button>
+          </div>
+
+          <div class="dock-actions">
+            <button
+              type="button"
+              class="toggle active"
+              id="autoRotateBtn"
+              aria-pressed="true"
+              title="自动环绕 (R)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M19.4 12a7.4 7.4 0 1 1-2.15-5.2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M19.6 4.2v4.4h-4.4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
+              <span>自动环绕</span>
+            </button>
+            <button
+              type="button"
+              class="toggle"
+              id="hideUiBtn"
+              aria-label="隐藏界面"
+              title="隐藏界面 (H)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+                <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+              <span>隐藏界面</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <button id="uiRestore" class="ui-restore glass" type="button" aria-label="显示界面" title="显示界面 (H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+          <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+      </button>
+
+      <div id="loading" class="loading">
+        <div class="loading-inner">
+          <div class="loading-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="21.5" stroke="currentColor" stroke-opacity=".25" />
+              <circle cx="24" cy="19.5" r="5.3" fill="#ffd28a" />
+              <path
+                d="M11.5 28.2c4.2-3 8.3-3 12.5 0s8.3 3 12.5 0"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+              />
+              <path
+                d="M14 34c3.3-2.2 6.7-2.2 10 0s6.7 2.2 10 0"
+                stroke="currentColor"
+                stroke-opacity=".5"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          <div class="loading-title">AURELIA</div>
+          <div class="loading-sub">正在唤醒潮汐岛…</div>
+          <div class="loading-bar"><span></span></div>
+        </div>
+      </div>
+
+      <div id="errorFallback" class="error-fallback" hidden>
+        <div>
+          <h1>无法启动 3D 场景</h1>
+          <p>当前浏览器似乎不支持 WebGL2，请更换现代浏览器或开启硬件加速后重试。</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
